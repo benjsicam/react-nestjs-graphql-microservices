@@ -92,10 +92,10 @@ describe('tracing', () => {
     expect(instrumentations().map(({ instrumentationName }) => instrumentationName)).toEqual(['@opentelemetry/instrumentation-grpc', '@prisma/instrumentation', '@opentelemetry/instrumentation-pg', '@opentelemetry/instrumentation-ioredis'])
   })
 
-  it('leaves the health checks out, and tags calls with the request id', () => {
+  it('leaves the health checks and the search feed reads out, and tags calls with the request id', () => {
     const grpc = instrumentation('@opentelemetry/instrumentation-grpc')
 
-    expect(grpc.ignoreGrpcMethods).toEqual(['Check', 'Watch'])
+    expect(grpc.ignoreGrpcMethods).toEqual(['Check', 'Watch', 'listChanges'])
     expect(grpc.metadataToSpanAttributes).toEqual({ server: { requestMetadata: ['x-request-id'] } })
   })
 

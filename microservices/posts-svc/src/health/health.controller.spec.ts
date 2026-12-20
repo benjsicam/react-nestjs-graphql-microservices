@@ -14,7 +14,7 @@ describe('HealthController', () => {
     controller = new HealthController(prisma as unknown as PrismaService)
   })
 
-  it.each([undefined, {}, { service: '' }, { service: HealthController.SERVICES[1] }])('reports SERVING for %p', async (request) => {
+  it.each([undefined, {}, { service: '' }, { service: HealthController.SERVICES[1] }, { service: 'search.SearchFeedService' }])('reports SERVING for %p', async (request) => {
     await expect(controller.check(request)).resolves.toEqual({ status: 'SERVING' })
   })
 

@@ -5,6 +5,7 @@ import { from, Observable } from 'rxjs'
 import { HEALTH_METHODS, HEALTH_SERVICE } from './health.constants'
 import { PrismaService } from '../prisma/prisma.service'
 import { COMMENT_PACKAGE, COMMENTS_SERVICE } from '../comments/comments.constants'
+import { SEARCH_FEED_SERVICE, SEARCH_PACKAGE } from '../search/search-feed'
 
 export type ServingStatus = 'UNKNOWN' | 'SERVING' | 'NOT_SERVING' | 'SERVICE_UNKNOWN'
 
@@ -27,7 +28,7 @@ export interface IHealthCheckResponse {
 export class HealthController {
   static readonly LIVENESS = 'liveness'
 
-  static readonly SERVICES = ['', `${COMMENT_PACKAGE}.${COMMENTS_SERVICE}`]
+  static readonly SERVICES = ['', `${COMMENT_PACKAGE}.${COMMENTS_SERVICE}`, `${SEARCH_PACKAGE}.${SEARCH_FEED_SERVICE}`]
 
   constructor(private readonly prisma: PrismaService) {}
 
