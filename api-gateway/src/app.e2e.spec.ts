@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi, t
 import { readFileSync } from 'fs'
 import { join } from 'path'
 
+import { Logger } from '@nestjs/common'
 import { GraphQLSchemaHost } from '@nestjs/graphql'
 import { JwtService } from '@nestjs/jwt'
 import { NestFastifyApplication } from '@nestjs/platform-fastify'
@@ -250,6 +251,28 @@ describe('API gateway (end to end)', () => {
 
   describe('request ids and errors', () => {
     const UNAVAILABLE = () => throwError(() => Object.assign(new Error('14 UNAVAILABLE: No connection established'), { code: 14, details: 'No connection established' }))
+
+    // maskError logs the unexpected errors, once, with the request id; Nest's own handler would log every error a
+    // resolver throws again, a client's mistake included, at error level and with its stack
+    it("leaves a resolver's errors out of Nest's error log", async () => {
+      const { cookie } = await signupAndLogin()
+      const logged = vi.spyOn(Logger.prototype, 'error')
+      const count = vi.spyOn(users, 'count').mockImplementationOnce(UNAVAILABLE)
+
+      try {
+        const mistake = await gql('mutation { createPost(data: { title: "", body: "Body", published: true }) { post { id } } }', {}, cookie)
+        const unauthenticated = await gql('{ me { id } }')
+        const unexpected = await gql('{ userCount }', {}, cookie)
+
+        expect(mistake.body.errors[0].extensions.code).toBe('BAD_USER_INPUT')
+        expect(unauthenticated.body.errors[0].extensions.code).toBe('UNAUTHENTICATED')
+        expect(unexpected.body.errors[0].extensions.code).toBe('INTERNAL_SERVER_ERROR')
+        expect(logged).not.toHaveBeenCalled()
+      } finally {
+        logged.mockRestore()
+        count.mockRestore()
+      }
+    })
 
     it('answers every request with its id, taking a usable X-Request-Id from the client', async () => {
       const generated = await api().get('/healthz')
