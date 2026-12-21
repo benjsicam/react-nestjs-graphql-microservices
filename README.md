@@ -213,7 +213,7 @@ Each model has its own `*WhereInput` (`AND`, `OR`, `NOT` and a filter per field:
 
 Each email has one account: users-svc keeps a unique index on it, so two signups (or email changes) racing for one email get `Email taken` for the second.
 
-Drafts are private: `posts`, `postCount`, `post` and `User.posts` show a draft only to its author (sign-in is optional on the post queries; an access token that no longer works answers `UNAUTHENTICATED`, so the client refreshes). `User.email` is shown only to the user themselves, and null to anyone else; users cannot be filtered or sorted by email.
+Drafts are private: `posts`, `postCount`, `post` and `User.posts` show a draft only to its author (sign-in is optional on the post queries; an access token that no longer works answers `UNAUTHENTICATED`, so the client refreshes), and so are their comments. comments-svc keeps, on each comment, whether its post is a draft and who wrote it (`setPostVisibility`); comments written before it did are brought in line with their posts by the gateway, in the background each time it starts, which takes one query once none is left. `User.email` is shown only to the user themselves, and null to anyone else; users cannot be filtered or sorted by email.
 
 The microservices expose Prisma-style RPCs (`findMany`, `findUnique`, `findFirst`, `count`, `create`, `update`, `deleteMany`). Prisma Client validates every `where` and `orderBy`; invalid ones are answered with `INVALID_ARGUMENT`.
 
