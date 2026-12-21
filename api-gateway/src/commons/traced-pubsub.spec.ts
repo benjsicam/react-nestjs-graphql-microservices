@@ -68,7 +68,9 @@ describe('TracedPubSub', () => {
   })
 
   it('ends the span of an event whose filter fails, with the error, and ends the subscription with it', async () => {
-    const pubSub = new TracedPubSub(new PubSub())
+    const engine = new PubSub()
+    const unsubscribe = vi.spyOn(engine, 'unsubscribe')
+    const pubSub = new TracedPubSub(engine)
     const events = pubSub.subscribe<{ id: string }>('commentAdded', () => {
       throw new Error('filter failed')
     })
@@ -78,6 +80,8 @@ describe('TracedPubSub', () => {
 
     await expect(received).rejects.toThrow('filter failed')
     expect(span('process commentAdded')).toMatchObject({ status: { code: SpanStatusCode.ERROR, message: 'filter failed' } })
+    // The engine's subscription too: GraphQL does not end an iterator whose next() fails
+    expect(unsubscribe).toHaveBeenCalled()
   })
 
   it('gives each subscription its own copy of an event', async () => {

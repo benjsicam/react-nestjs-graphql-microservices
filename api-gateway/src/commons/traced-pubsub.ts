@@ -73,10 +73,15 @@ export class TracedPubSub {
           // The subscription ends with the error: its span says why, instead of staying open
           span.recordException(error as Error)
           span.setStatus({ code: SpanStatusCode.ERROR, message: (error as Error).message })
-          throw error
-        } finally {
           span.end()
+          // And so does the engine's: GraphQL reads events with for await, which does not end an iterator whose
+          // next() fails, so that the subscription would stay registered (on Redis too). The filter's error is the one
+          // to report, even if ending fails as well.
+          await Promise.resolve(events.return?.()).catch(() => undefined)
+          throw error
         }
+
+        span.end()
 
         if (kept) return { done: false, value: event as T }
       }
