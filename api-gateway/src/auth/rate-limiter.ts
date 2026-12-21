@@ -41,7 +41,8 @@ export const RATE_LIMITS = {
   passwordCheckPerAccount: { limit: 10, windowMs: 15 * MINUTE },
   forgotPasswordPerIp: { limit: 10, windowMs: 60 * MINUTE },
   forgotPasswordPerAccount: { limit: 3, windowMs: 60 * MINUTE },
-  resetPasswordPerIp: { limit: 20, windowMs: 15 * MINUTE }
+  resetPasswordPerIp: { limit: 20, windowMs: 15 * MINUTE },
+  searchPerIp: { limit: 120, windowMs: MINUTE }
 } satisfies Record<string, RateLimit>
 
 export type RateLimitName = keyof typeof RATE_LIMITS

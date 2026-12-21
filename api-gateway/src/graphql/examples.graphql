@@ -576,6 +576,48 @@ query userCount {
   userCount
 }
 
+query search {
+  search(q: "sample", types: [post, comment, user], first: 10) {
+    edges {
+      cursor
+      score
+      highlights {
+        field
+        parts {
+          text
+          match
+        }
+      }
+      node {
+        __typename
+        ... on Post {
+          id
+          title
+          author {
+            name
+          }
+        }
+        ... on Comment {
+          id
+          text
+          post {
+            title
+          }
+        }
+        ... on User {
+          id
+          name
+        }
+      }
+    }
+    pageInfo {
+      endCursor
+      hasNextPage
+    }
+    totalCount
+  }
+}
+
 mutation updateProfile {
   updateProfile(data: {
     name: "Sample User 2",

@@ -18,6 +18,7 @@ import { USERS_SERVICE_CLIENT } from '../users/users.constants'
 import { POSTS_SERVICE_CLIENT } from '../posts/posts.constants'
 import { COMMENTS_SERVICE_CLIENT } from '../comments/comments.constants'
 import { MAILER_SERVICE_CLIENT } from '../mailer/mailer.constants'
+import { SEARCH_SERVICE_CLIENT } from '../search/search.constants'
 import { PUB_SUB_SERVICE } from '../commons/commons.constants'
 import { TracedPubSub } from '../commons/traced-pubsub'
 
@@ -31,6 +32,8 @@ export interface TestApp {
   redis: Redis
   /** mailer-svc's send */
   mailer: { send: Mock }
+  /** search-svc's search: it answers no hits unless a test says otherwise */
+  search: { search: Mock }
 }
 
 /** The mails sent so far, with their data decoded. */
@@ -50,6 +53,7 @@ export const startApp = async (env: Record<string, string> = {}): Promise<TestAp
     POSTS_SVC_URL: 'localhost:2',
     COMMENTS_SVC_URL: 'localhost:3',
     MAILER_SVC_URL: 'localhost:4',
+    SEARCH_SVC_URL: 'localhost:5',
     PASSWORD_RESET_URL: 'https://app.example.com/reset-password',
     CORS_ORIGINS: '',
     TRUST_PROXY: '',
@@ -61,6 +65,7 @@ export const startApp = async (env: Record<string, string> = {}): Promise<TestAp
   const comments = new FakeService()
   const health = { users: vi.fn(), posts: vi.fn() }
   const mailer = { send: vi.fn(() => of({ isSent: true })) }
+  const search = { search: vi.fn(() => of({ hits: [], totalCount: 0, hasNextPage: false })) }
   // In memory, and running the Lua scripts. Instances share their data, so a test file flushes it between tests.
   const redis: Redis = new RedisMock({ keyPrefix: REDIS_KEY_PREFIX })
 
@@ -73,6 +78,8 @@ export const startApp = async (env: Record<string, string> = {}): Promise<TestAp
     .useValue(fakeClient(comments))
     .overrideProvider(MAILER_SERVICE_CLIENT)
     .useValue(fakeClient(mailer))
+    .overrideProvider(SEARCH_SERVICE_CLIENT)
+    .useValue(fakeClient(search))
     .overrideProvider(PUB_SUB_SERVICE)
     .useValue(new TracedPubSub(new PubSub()))
     .overrideProvider(REDIS)
@@ -85,5 +92,5 @@ export const startApp = async (env: Record<string, string> = {}): Promise<TestAp
 
   await app.listen(0, '127.0.0.1')
 
-  return { app, url: `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}/`, users, posts, comments, health, redis, mailer }
+  return { app, url: `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}/`, users, posts, comments, health, redis, mailer, search }
 }
