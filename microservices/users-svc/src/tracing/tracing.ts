@@ -27,8 +27,12 @@ export const OTEL_ENV = {
 /** The level of the SDK's own messages (an exporter that cannot reach the collector, ...), unless OTEL_LOG_LEVEL says otherwise. */
 export const DEFAULT_DIAG_LEVEL = DiagLogLevel.WARN
 
-/** The gRPC health checks that the probes and the gateway's readiness endpoint make every few seconds. */
-const HEALTH_RPCS: string[] = Object.values(HEALTH_METHODS)
+/**
+ * The calls not traced: the gRPC health checks that the probes and the gateway's readiness endpoint make every few
+ * seconds, and search-svc's reads of the search feed, every second (SEARCH_FEED_METHODS.LIST_CHANGES, named here
+ * because search-feed.ts loads gRPC, which must not be loaded before tracing starts).
+ */
+const UNTRACED_RPCS: string[] = [...Object.values(HEALTH_METHODS), 'listChanges']
 
 /** OTEL_LOG_LEVEL as a DiagLogLevel (NONE, ERROR, WARN, INFO, DEBUG, VERBOSE, ALL), or DEFAULT_DIAG_LEVEL. */
 export const diagLogLevel = (env: Env): DiagLogLevel => {
@@ -69,13 +73,14 @@ export const diagLogger = (env: Env, create: () => Logger = () => pino(loggerOpt
  * cache. The calls are children of the gateway's (the trace context comes in the call's metadata), so one trace
  * follows a request from the gateway to the database and back.
  *
- * Left out: the health checks, which probes make every few seconds (their query too, see PrismaService), and SQL or
+ * Left out: the health checks, which probes make every few seconds (their query too, see PrismaService), the reads of
+ * the search feed, which search-svc makes every second (their queries too, see SearchFeedController), and SQL or
  * Redis commands outside a call (connection pools). Prisma has no such option, but the service queries only in its
  * calls. Redis spans name the command only: keys and values hold records.
  */
 export const instrumentations = (): Instrumentation[] => [
   // The gateway's request id, from the call's metadata, to find a trace by the id a client quotes
-  new GrpcInstrumentation({ ignoreGrpcMethods: HEALTH_RPCS, metadataToSpanAttributes: { server: { requestMetadata: [REQUEST_ID_KEY] } } }),
+  new GrpcInstrumentation({ ignoreGrpcMethods: UNTRACED_RPCS, metadataToSpanAttributes: { server: { requestMetadata: [REQUEST_ID_KEY] } } }),
   // Each query, as the model and operation the service asked for (prisma:client:operation) and the SQL it ran
   new PrismaInstrumentation(),
   new PgInstrumentation({ requireParentSpan: true }),

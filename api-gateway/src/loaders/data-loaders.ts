@@ -5,7 +5,7 @@ import { GraphQLResolveInfo, OperationTypeNode } from 'graphql'
 import { lastValueFrom, Observable } from 'rxjs'
 
 import { IQuery } from '../commons/commons.interface'
-import { CommentsConnection } from '../comments/comment.model'
+import { Comment, CommentsConnection } from '../comments/comment.model'
 import { ICommentsService } from '../comments/comments.interface'
 import { notFoundError } from '../graphql/errors'
 import { Post, PostsConnection } from '../posts/post.model'
@@ -52,11 +52,14 @@ export class OperationLoaders {
 
   readonly posts: DataLoader<string, Post>
 
+  readonly comments: DataLoader<string, Comment>
+
   private readonly connections = new Map<string, DataLoader<string, unknown>>()
 
   constructor(private readonly services: { users: IUsersService; posts: IPostsService; comments: ICommentsService }) {
     this.users = byId(services.users)
     this.posts = byId(services.posts)
+    this.comments = byId(services.comments)
   }
 
   /** The posts of many parents, such as the posts of many authors (`field` is author), all with the same query. */

@@ -11,6 +11,7 @@ import { CommentsModule } from './comments/comments.module'
 import { HealthModule } from './health/health.module'
 import { LoggingModule } from './logging/logging.module'
 import { PostsModule } from './posts/posts.module'
+import { SearchModule } from './search/search.module'
 import { TracingModule } from './tracing/tracing.module'
 import { UsersModule } from './users/users.module'
 
@@ -73,7 +74,8 @@ import { ENV, NODE_ENVS } from './commons/env.constants'
     AuthModule,
     UsersModule,
     PostsModule,
-    CommentsModule
+    CommentsModule,
+    SearchModule
   ],
   controllers: [GraphiQLController],
   providers: [{ provide: APP_FILTER, useClass: ResolverErrorsFilter }]

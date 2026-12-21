@@ -7,8 +7,9 @@ import { LoggingModule } from './logging/logging.module'
 import { TracingModule } from './tracing/tracing.module'
 import { PrismaModule } from './prisma/prisma.module'
 import { PostsModule } from './posts/posts.module'
+import { SearchFeedModule } from './search/search-feed.module'
 
 @Module({
-  imports: [ConfigModule.forRoot(), LoggingModule, TracingModule, PrismaModule, CacheModule, HealthModule, PostsModule]
+  imports: [ConfigModule.forRoot(), LoggingModule, TracingModule, PrismaModule, CacheModule, HealthModule, PostsModule, SearchFeedModule]
 })
 export class AppModule {}

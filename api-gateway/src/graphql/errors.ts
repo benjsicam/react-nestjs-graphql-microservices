@@ -15,6 +15,7 @@ export const ERROR_CODES = {
   CONFLICT: 'CONFLICT',
   FORBIDDEN: 'FORBIDDEN',
   NOT_FOUND: 'NOT_FOUND',
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
   TOO_MANY_REQUESTS: 'TOO_MANY_REQUESTS',
   UNAUTHENTICATED: 'UNAUTHENTICATED'
 } as const
@@ -31,6 +32,8 @@ export const ERROR_MESSAGES = {
   POST_NOT_FOUND: 'Post not found.',
   RECORD_NOT_FOUND: 'Record not found.',
   RESET_PASSWORD_FAILED: 'Error resetting password. Kindly check your passwords.',
+  SEARCH_PAGE_SIZE_OUT_OF_RANGE: (max: number): string => `first must be between 1 and ${max}.`,
+  SEARCH_UNAVAILABLE: 'Search is unavailable right now. Try again in a moment.',
   TOO_MANY_ATTEMPTS: 'Too many attempts. Try again later.',
   UPDATE_EMAIL_FAILED: 'Error updating email. Kindly check the email or password provided',
   UPDATE_PASSWORD_FAILED: 'Error updating password. Kindly check your passwords.'
