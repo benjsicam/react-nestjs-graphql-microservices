@@ -84,6 +84,29 @@ describe('TracedPubSub', () => {
     expect(unsubscribe).toHaveBeenCalled()
   })
 
+  it("reports the filter's error even when ending the engine's subscription throws", async () => {
+    const engine = new PubSub()
+    const asyncIterableIterator = engine.asyncIterableIterator.bind(engine)
+
+    // An engine whose iterator throws from return() at once, not from a promise
+    vi.spyOn(engine, 'asyncIterableIterator').mockImplementation((topic) =>
+      Object.assign(asyncIterableIterator(topic), {
+        return: () => {
+          throw new Error('cleanup failed')
+        }
+      })
+    )
+
+    const events = new TracedPubSub(engine).subscribe<{ id: string }>('commentAdded', () => {
+      throw new Error('filter failed')
+    })
+    const received = events.next()
+
+    await engine.publish('commentAdded', { id: 'c1' })
+
+    await expect(received).rejects.toThrow('filter failed')
+  })
+
   it('gives each subscription its own copy of an event', async () => {
     const pubSub = new TracedPubSub(new PubSub())
     const [first, second] = [pubSub.subscribe<{ id: string }>('postAdded'), pubSub.subscribe<{ id: string }>('postAdded')]
