@@ -7,16 +7,18 @@ import { CommentsTypeResolver } from './comments-type.resolver'
 import { CommentsQueryResolver } from './comments-query.resolver'
 import { CommentsMutationResolver } from './comments-mutation.resolver'
 import { CommentsSubscriptionResolver } from './comments-subscription.resolver'
+import { CommentVisibilityBackfill } from './comment-visibility-backfill'
 
 import { UtilsModule } from '../utils/utils.module'
 import { grpcChannelOptions } from '../grpc/client-options'
 import { LoadersModule } from '../loaders/loaders.module'
+import { PostsModule } from '../posts/posts.module'
 import { CommonsModule } from '../commons/commons.module'
 import { ENV } from '../commons/env.constants'
 import { COMMENTS_SERVICE_CLIENT, COMMENT_PACKAGE } from './comments.constants'
 
 @Module({
-  imports: [ConfigModule, CommonsModule, UtilsModule, forwardRef(() => LoadersModule)],
+  imports: [ConfigModule, CommonsModule, UtilsModule, forwardRef(() => LoadersModule), forwardRef(() => PostsModule)],
   providers: [
     CommentsTypeResolver,
     CommentsQueryResolver,
@@ -42,7 +44,8 @@ import { COMMENTS_SERVICE_CLIENT, COMMENT_PACKAGE } from './comments.constants'
         })
       },
       inject: [ConfigService]
-    }
+    },
+    CommentVisibilityBackfill
   ],
   exports: [COMMENTS_SERVICE_CLIENT]
 })

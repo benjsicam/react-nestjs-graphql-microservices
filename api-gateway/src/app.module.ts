@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common'
+import { APP_FILTER } from '@nestjs/core'
 import { ConfigModule, ConfigService } from '@nestjs/config'
 import { GraphQLModule } from '@nestjs/graphql'
 import { blockFieldSuggestionsPlugin } from '@escape.tech/graphql-armor-block-field-suggestions'
@@ -16,6 +17,7 @@ import { UsersModule } from './users/users.module'
 import { maskError } from './graphql/errors'
 import { GraphiQLController } from './graphql/graphiql.controller'
 import { limitPlugins } from './graphql/limits'
+import { ResolverErrorsFilter } from './graphql/resolver-errors.filter'
 import { useOperationTracing } from './graphql/operation-tracing'
 import { CSRF_HEADER, corsOptions, parseOrigins } from './graphql/security'
 import { yogaLogger } from './graphql/yoga-logger'
@@ -73,6 +75,7 @@ import { ENV, NODE_ENVS } from './commons/env.constants'
     PostsModule,
     CommentsModule
   ],
-  controllers: [GraphiQLController]
+  controllers: [GraphiQLController],
+  providers: [{ provide: APP_FILTER, useClass: ResolverErrorsFilter }]
 })
 export class AppModule {}
