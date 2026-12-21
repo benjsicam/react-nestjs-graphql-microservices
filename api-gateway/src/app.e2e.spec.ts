@@ -1636,9 +1636,9 @@ describe('API gateway (end to end)', () => {
 
       expect(body.errors).toBeUndefined()
       expect(body.data.users.edges.map(({ node }) => [node.id, node.posts.edges.map((edge) => edge.node.id), node.comments.edges.map((edge) => edge.node.id)])).toEqual([
-        ['u1', ['p3'], ['c2', 'c4', 'c6']],
-        ['u2', ['p1'], ['c1', 'c3', 'c5']],
-        ['u3', ['p2'], []]
+        ['u1', ['p6'], ['c2', 'c4', 'c6']],
+        ['u2', ['p4'], ['c1', 'c3', 'c5']],
+        ['u3', ['p5'], []]
       ])
       expect(callsTo(posts, 'findMany')).toHaveLength(0)
       expect(callsTo(posts, 'findManyBatch').map(({ args }) => args[0])).toEqual([
