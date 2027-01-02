@@ -88,8 +88,8 @@ describe('tracing', () => {
     expect(tracingOptions({ OTEL_METRICS_EXPORTER: 'otlp', OTEL_LOGS_EXPORTER: 'otlp' })).not.toHaveProperty('logRecordProcessors')
   })
 
-  it('traces gRPC, Prisma, Postgres and Redis', () => {
-    expect(instrumentations().map(({ instrumentationName }) => instrumentationName)).toEqual(['@opentelemetry/instrumentation-grpc', '@prisma/instrumentation', '@opentelemetry/instrumentation-pg', '@opentelemetry/instrumentation-ioredis'])
+  it('traces gRPC, Postgres and Redis', () => {
+    expect(instrumentations().map(({ instrumentationName }) => instrumentationName)).toEqual(['@opentelemetry/instrumentation-grpc', '@opentelemetry/instrumentation-pg', '@opentelemetry/instrumentation-ioredis'])
   })
 
   it('leaves the health checks and the search feed reads out, and tags calls with the request id', () => {
