@@ -8,10 +8,9 @@ import { IORedisInstrumentation } from '@opentelemetry/instrumentation-ioredis'
 import { PgInstrumentation } from '@opentelemetry/instrumentation-pg'
 import { startNodeSdk, StartSdkFromEnvOptions } from '@opentelemetry/sdk-node'
 import { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } from '@opentelemetry/semantic-conventions'
-import { PrismaInstrumentation } from '@prisma/instrumentation'
 import pino, { Logger, stdSerializers } from 'pino'
 
-// Nothing here may load a library that is instrumented (gRPC, Prisma, Postgres, Redis) before startTracing registers the
+// Nothing here may load a library that is instrumented (gRPC, Postgres, Redis) before startTracing registers the
 // instrumentations: they patch a module as it is required.
 import { HEALTH_METHODS } from '../health/health.constants'
 import { Env, loggerOptions, SERVICE_NAME } from '../logging/logger.options'
@@ -69,20 +68,17 @@ export const diagLogger = (env: Env, create: () => Logger = () => pino(loggerOpt
 }
 
 /**
- * What the service traces: each call it answers, each Prisma query and the SQL it runs, and each command to its read
- * cache. The calls are children of the gateway's (the trace context comes in the call's metadata), so one trace
- * follows a request from the gateway to the database and back.
+ * What the service traces: each call it answers, each SQL query it runs, and each command to its read cache. The
+ * calls are children of the gateway's (the trace context comes in the call's metadata), so one trace follows a request
+ * from the gateway to the database and back.
  *
  * Left out: the health checks, which probes make every few seconds (their query too, see PrismaService), the reads of
  * the search feed, which search-svc makes every second (their queries too, see SearchFeedController), and SQL or
- * Redis commands outside a call (connection pools). Prisma has no such option, but the service queries only in its
- * calls. Redis spans name the command only: keys and values hold records.
+ * Redis commands outside a call (connection pools). Redis spans name the command only: keys and values hold records.
  */
 export const instrumentations = (): Instrumentation[] => [
   // The gateway's request id, from the call's metadata, to find a trace by the id a client quotes
   new GrpcInstrumentation({ ignoreGrpcMethods: UNTRACED_RPCS, metadataToSpanAttributes: { server: { requestMetadata: [REQUEST_ID_KEY] } } }),
-  // Each query, as the model and operation the service asked for (prisma:client:operation) and the SQL it ran
-  new PrismaInstrumentation(),
   new PgInstrumentation({ requireParentSpan: true }),
   new IORedisInstrumentation({ requireParentSpan: true, dbStatementSerializer: (command) => command })
 ]

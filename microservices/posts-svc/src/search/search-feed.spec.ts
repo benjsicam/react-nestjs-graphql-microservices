@@ -1,14 +1,15 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { status } from '@grpc/grpc-js'
+import { Logger } from '@nestjs/common'
 import { RpcException } from '@nestjs/microservices'
 import { context } from '@opentelemetry/api'
 import { isTracingSuppressed } from '@opentelemetry/core'
 
 import '../testing/tracing'
-
-import { Prisma } from '../generated/prisma/client'
+import { createClient } from '../prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
+import { fakePool } from '../testing/database'
 import { DEFAULT_PAGE_SIZE, SearchFeed, SearchSource } from './search-feed'
 import { SearchFeedController } from './search-feed.controller'
 
@@ -17,35 +18,34 @@ interface Row {
   text: string
 }
 
-const setup = (queued: { seq: bigint; record: string }[] = []) => {
-  const prisma = {
-    searchOutbox: { findMany: vi.fn().mockResolvedValue(queued), deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
-    $queryRaw: vi.fn().mockResolvedValue([{ last: 42n }]),
-    qualified: (table: string) => `"public"."${table}"`
-  }
+const setup = (rows: { seq?: string; record?: string; last?: string }[] = []) => {
+  const { pool, statements } = fakePool({ rows })
   const source: SearchSource<Row> = {
-    table: 'records',
+    table: 'posts',
     load: vi.fn(async (ids: string[]) => ids.filter((id) => id !== 'gone').map((id) => ({ id, text: `text of ${id}` }))),
     document: ({ id, text }) => ({ type: 'RECORD_TYPE_COMMENT', id, createdAt: '2026-12-17T00:00:00.000Z', draft: false, text })
   }
-  const feed = new SearchFeed(prisma as unknown as PrismaService, source)
+  const feed = new SearchFeed({ client: createClient(pool) } as PrismaService, source)
 
-  return { prisma, source, feed, controller: new SearchFeedController(feed) }
+  return { pool, statements, source, feed, controller: new SearchFeedController(feed) }
 }
 
 const code = (error: unknown) => (error as RpcException).getError() as { code: status }
 
 describe('SearchFeed', () => {
+  // The tests have no database, which Prisma warns is not signed
+  beforeAll(() => Logger.overrideLogger(false))
+
   it('lists the oldest changes, each with its record as it is now, and none for a record deleted since', async () => {
-    const { prisma, source, controller } = setup([
-      { seq: 7n, record: 'a' },
-      { seq: 8n, record: 'gone' },
-      { seq: 9n, record: 'a' }
+    const { statements, source, controller } = setup([
+      { seq: '7', record: 'a' },
+      { seq: '8', record: 'gone' },
+      { seq: '9', record: 'a' }
     ])
 
     const { changes } = await controller.listChanges({})
 
-    expect(prisma.searchOutbox.findMany).toHaveBeenCalledWith({ orderBy: { seq: 'asc' }, take: DEFAULT_PAGE_SIZE })
+    expect(statements).toEqual([{ text: expect.stringMatching(new RegExp(`FROM "public"."search_outbox" ORDER BY .*"seq" ASC LIMIT ${DEFAULT_PAGE_SIZE}$`)), values: [] }])
     expect(source.load).toHaveBeenCalledWith(['a', 'gone'])
     expect(changes).toEqual([
       { sequence: '7', id: 'a', document: expect.objectContaining({ id: 'a', text: 'text of a' }) },
@@ -55,16 +55,18 @@ describe('SearchFeed', () => {
   })
 
   it('reads the feed without tracing it: search-svc reads it every second', async () => {
-    const { prisma, source, controller } = setup([{ seq: 7n, record: 'a' }])
+    const { pool, source, controller } = setup([{ seq: '7', record: 'a' }])
     const suppressed: boolean[] = []
+    const connect = pool.connect.bind(pool)
 
     // Both queries, the queue's and the records', run with tracing suppressed
-    prisma.searchOutbox.findMany.mockImplementation(async () => (suppressed.push(isTracingSuppressed(context.active())), [{ seq: 7n, record: 'a' }]))
+    vi.spyOn(pool, 'connect').mockImplementation(() => (suppressed.push(isTracingSuppressed(context.active())), connect()))
     vi.mocked(source.load).mockImplementation(async (ids: string[]) => (suppressed.push(isTracingSuppressed(context.active())), ids.map((id) => ({ id, text: id }))))
 
     await controller.listChanges({})
 
-    expect(suppressed).toEqual([true, true])
+    expect(suppressed.length).toBeGreaterThanOrEqual(2)
+    expect(suppressed).not.toContain(false)
   })
 
   it('reads nothing more when the queue is empty', async () => {
@@ -81,31 +83,30 @@ describe('SearchFeed', () => {
   })
 
   it('acknowledges changes one by one, whatever form their int64 sequences take (a Long without the longs option)', async () => {
-    const { prisma, controller } = setup()
+    const { statements, controller } = setup()
 
     await expect(controller.ackChanges({ sequences: ['7', 8, { toString: () => '9007199254740993' }] })).resolves.toEqual({})
 
-    expect(prisma.searchOutbox.deleteMany).toHaveBeenCalledWith({ where: { seq: { in: [7n, 8n, 9007199254740993n] } } })
+    expect(statements).toEqual([{ text: expect.stringMatching(/^DELETE FROM "public"."search_outbox" WHERE .*"seq" IN/), values: ['7', '8', '9007199254740993'] }])
   })
 
   it('acknowledges nothing for no sequences, and refuses too many or an invalid one', async () => {
-    const { prisma, feed } = setup()
+    const { statements, feed } = setup()
 
     await feed.ackChanges([])
     await feed.ackChanges(undefined)
-    expect(prisma.searchOutbox.deleteMany).not.toHaveBeenCalled()
+    expect(statements).toEqual([])
 
     await expect(feed.ackChanges(Array.from({ length: 1001 }, (_, i) => i))).rejects.toSatisfy((error) => code(error).code === status.INVALID_ARGUMENT)
     await expect(feed.ackChanges(['seven'])).rejects.toSatisfy((error) => code(error).code === status.INVALID_ARGUMENT)
   })
 
-  it('queues every record again in one statement, in the schema of the service', async () => {
-    const { prisma, controller } = setup()
+  it('queues every record again in one statement', async () => {
+    const { statements, controller } = setup([{ last: '42' }])
 
     await expect(controller.queueReindex()).resolves.toEqual({ lastSequence: '42' })
 
-    const [strings, ...values] = prisma.$queryRaw.mock.calls[0]
-
-    expect(Prisma.sql(strings, ...values).text).toContain('INSERT INTO "public"."search_outbox" (record) SELECT id FROM "public"."records" ORDER BY created_at RETURNING seq')
+    expect(statements).toHaveLength(1)
+    expect(statements[0].text).toMatch(/INSERT INTO public\.search_outbox \(record\) \(?SELECT .*"id".* FROM "public"\."posts".* ORDER BY .*"created_at".*RETURNING seq/s)
   })
 })

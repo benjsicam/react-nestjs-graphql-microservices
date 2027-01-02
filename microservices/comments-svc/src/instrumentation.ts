@@ -1,4 +1,4 @@
-// OpenTelemetry patches the libraries it traces (gRPC, Prisma, Postgres, Redis) as they are required, so it starts here, before main.ts
+// OpenTelemetry patches the libraries it traces (gRPC, Postgres, Redis) as they are required, so it starts here, before main.ts
 // requires any of them: keep this the first import of main.ts.
 import { startTracing } from './tracing/tracing'
 

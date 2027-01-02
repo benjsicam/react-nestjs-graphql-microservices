@@ -1,6 +1,6 @@
 # NestJS GraphQL microservices blog
 
-NestJS 11 with GraphQL Yoga (api-gateway) and NestJS gRPC microservices (users, posts, comments, search, mailer), Prisma and PostgreSQL behind PgBouncer, Redis, OpenSearch, a React web app. The API is GraphQL (code first).
+NestJS 12 with GraphQL Yoga (api-gateway) and NestJS gRPC microservices (users, posts, comments, search, mailer), Prisma and PostgreSQL behind PgBouncer, Redis, OpenSearch, a React web app. The API is GraphQL (code first).
 
 This repository is one of four implementations of the same blog, with `react-nestjs-rest-microservices`, `react-golang-rest-microservices` and `react-golang-graphql-microservices`. They keep the same behaviour,
 limits and conventions, listed below. When you change one of them here, make the same change in the other three, or say why not.
@@ -8,7 +8,7 @@ limits and conventions, listed below. When you change one of them here, make the
 ## Layout
 
 - `api-gateway/src`: the GraphQL gateway: resolvers per type, auth, `graphql/errors.ts` (error codes and messages), `graphql/input-limits.ts` (input limits; `graphql/limits.ts` holds the query size and depth limits), `comments/comment-visibility.ts`, `logging/`, `tracing/`
-- `microservices/*-svc`: the gRPC services; each database-backed one has its Prisma schema and migrations in `prisma/`, and serves its search feed from `src/search/`
+- `microservices/*-svc`: the gRPC services; each database-backed one has its data contract (`contract.prisma`) and migrations in `prisma/`, translates the `where` and `orderBy` of its queries in `src/prisma/conditions.ts`, and serves its search feed from `src/search/`
 - `microservices/search-svc`: the OpenSearch index (`src/search/index.json`, aliases), the indexer that follows the other services' search feeds, and the queries; `api-gateway/src/search` answers the `search` query
 - `_proto`: the shared .proto files: edit them here, then `make copy-protos` copies them into every package's `src/_proto`, and `make proto-docs` regenerates `docs/proto/docs.md`
 - `web-app`: React app; `src/app/limits.constants.ts` mirrors the gateway's limits
@@ -19,6 +19,7 @@ limits and conventions, listed below. When you change one of them here, make the
 - `npm test`, `npm run test:coverage`, `npm run typecheck`: in a package; the gateway's e2e specs run every operation against a fake backend
 - `npm run test:integration`: in `microservices/comments-svc`, `posts-svc` and `users-svc`: against a real PostgreSQL and Redis; in `microservices/search-svc`: against a real OpenSearch (`TEST_OPENSEARCH_URL=http://localhost:9200`)
 - `make schema`: after changing a resolver or model: rewrites `api-gateway/schema.graphql` and the web app's GraphQL types (CI fails when they are stale)
+- `npm run prisma:emit`, then `npm run prisma:plan -- --name <change>`: in a database-backed service, after changing `prisma/contract.prisma`: compile it to `src/prisma/contract.json`, and write the migration to it (CI fails when they are stale). `npm run prisma:migrate` applies the migrations, from `dist`
 - `make docker-start`: the whole stack in Docker Compose
 
 CI runs lint, type check, unit tests with coverage thresholds, `npm audit --omit=dev --audit-level=high`, the integration tests against PostgreSQL and OpenSearch, the web app's GraphQL types being current, and Compose smoke tests (search and tracing included). Dependabot opens weekly grouped updates for every ecosystem.
@@ -122,6 +123,8 @@ The gateway refuses a longer value with `BAD_USER_INPUT`, and the web app's form
 ### Code
 
 - Comments say why, in full sentences; names say what.
+- Type checks run TypeScript 7 (`@typescript/native`), named by its path as TypeScript 6 installs a `tsc` too. `typescript`
+  is TypeScript 6's API (`@typescript/typescript6`), which typescript-eslint and the code generators still need.
 - Every bug fix comes with a test that fails without it; new behaviour comes with tests at the level that shows it works
   (unit, integration or end to end).
 - Generated files (gRPC code, OpenAPI or GraphQL schema, the web app's API types, proto docs) are committed and
